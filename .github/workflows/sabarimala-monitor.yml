@@ -31,22 +31,37 @@ jobs:
           pip install -r requirements.txt
 
       - name: Install Playwright Chromium
-        run: python -m playwright install --with-deps chromium
+        run: |
+          python -m playwright install --with-deps chromium
 
       - name: Run availability monitor
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-        run: python cloud_monitor.py
+        run: |
+          python cloud_monitor.py
 
       - name: Save updated baseline
+        if: success()
         run: |
           if ! git diff --quiet -- logs/previous_status.json; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
             git add logs/previous_status.json
+
             git commit -m "Update Sabarimala availability baseline"
+
             git push
           else
             echo "Baseline unchanged."
           fi
+
+      - name: Upload portal diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: portal-diagnostics
+          path: diagnostics/
+          if-no-files-found: ignore
+          retention-days: 3
